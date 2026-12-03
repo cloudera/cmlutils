@@ -25,6 +25,7 @@ PROJECT_NAME_KEY = "project_name"
 CA_PATH_KEY = "ca_path"
 SKIP_TLS_VERIFICATION_KEY = "skip_tls_verification"
 MAX_API_PAGE_LENGTH = 30
+APPS_LIST_PAGE_SIZE = 200
 
 
 class ApiV2Endpoints(Enum):
@@ -42,7 +43,7 @@ class ApiV2Endpoints(Enum):
     SEARCH_PROJECT = "/api/v2/projects?search_filter=$search_option&include_public_projects=true&page_size=100000"
     SEARCH_MODEL = "/api/v2/projects/$project_id/models?search_filter=$search_option&page_size=100000"
     SEARCH_JOB = "/api/v2/projects/$project_id/jobs?search_filter=$search_option&page_size=100000"
-    SEARCH_APP = "/api/v2/projects/$project_id/applications?search_filter=$search_option&page_size=100000"
+    SEARCH_APP = "/api/v2/projects/$project_id/applications?search_filter=$search_option&page_size=$page_size"
     RUNTIME_ADDONS = "/api/v2/runtimeaddons?search_filter=$search_option"
     RUNTIMES = "/api/v2/runtimes?page_size=$page_size&page_token=$page_token"
 

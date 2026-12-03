@@ -1538,23 +1538,41 @@ class ProjectImporter(BaseWorkspaceInteractor):
             encoded_option = urllib.parse.quote(
                 json.dumps(search_option).replace('"', '"')
             )
-            endpoint = Template(ApiV2Endpoints.SEARCH_APP.value).substitute(
-                project_id=proj_id, search_option=encoded_option
-            )
-            response = call_api_v2(
-                host=self.host,
-                endpoint=endpoint,
-                method="GET",
-                user_token=self.apiv2_key,
-                ca_path=self.ca_path,
-                skip_tls_verification=self.skip_tls_verification,
-            )
-            app_list = response.json()["applications"]
-            if app_list:
+            page_token = ""
+
+            while True:
+                endpoint = Template(ApiV2Endpoints.SEARCH_APP.value).substitute(
+                    project_id=proj_id,
+                    search_option=encoded_option,
+                    page_size=constants.APPS_LIST_PAGE_SIZE,
+                )
+                if page_token:
+                    endpoint += f"&page_token={urllib.parse.quote(page_token)}"
+
+                response = call_api_v2(
+                    host=self.host,
+                    endpoint=endpoint,
+                    method="GET",
+                    user_token=self.apiv2_key,
+                    ca_path=self.ca_path,
+                    skip_tls_verification=self.skip_tls_verification,
+                )
+                body = response.json()
+                logging.info(
+                    "Using pagesize %s for app check'%s': %s",
+                    constants.APPS_LIST_PAGE_SIZE,
+                    body,
+                    body,
+                )
+
+                app_list = body.get("applications", [])
                 for app in app_list:
                     if app["subdomain"] == subdomain:
                         return True
-            return False
+
+                page_token = body.get("next_page_token") or ""
+                if not page_token:
+                    return False
         except KeyError as e:
             logging.error(f"Error: {e}")
             raise
@@ -1602,18 +1620,33 @@ class ProjectImporter(BaseWorkspaceInteractor):
         return response.json()
 
     def get_application_listv2(self, proj_id: str):
-        endpoint = Template(ApiV2Endpoints.APPS_LIST.value).substitute(
+        all_applications = []
+        page_token = ""
+        base_endpoint = Template(ApiV2Endpoints.APPS_LIST.value).substitute(
             project_id=proj_id
         )
-        response = call_api_v2(
-            host=self.host,
-            endpoint=endpoint,
-            method="GET",
-            user_token=self.apiv2_key,
-            ca_path=self.ca_path,
-            skip_tls_verification=self.skip_tls_verification,
-        )
-        return response.json()
+
+        while True:
+            endpoint = f"{base_endpoint}?page_size={constants.APPS_LIST_PAGE_SIZE}"
+            if page_token:
+                endpoint += f"&page_token={urllib.parse.quote(page_token)}"
+
+            response = call_api_v2(
+                host=self.host,
+                endpoint=endpoint,
+                method="GET",
+                user_token=self.apiv2_key,
+                ca_path=self.ca_path,
+                skip_tls_verification=self.skip_tls_verification,
+            )
+            body = response.json()
+            all_applications.extend(body.get("applications", []))
+
+            page_token = body.get("next_page_token") or ""
+            if not page_token:
+                break
+
+        return {"applications": all_applications}
 
     def import_metadata(self, project_id: str):
         models_metadata_filepath = get_models_metadata_file_path(
